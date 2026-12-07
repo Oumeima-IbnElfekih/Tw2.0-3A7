@@ -1,8 +1,10 @@
-from django.shortcuts import render
-from django.urls import reverse_lazy
+from django.shortcuts import render,get_object_or_404
+from django.urls import reverse_lazy,reverse
 from django.http import HttpResponse,Http404
-from .models import Doctor
-from django.views.generic import ListView,CreateView
+from .models import Doctor,Patient
+from AppointementApp.models import Appointement
+from AppointementApp.forms import AppointmentForm
+from django.views.generic import ListView,CreateView,UpdateView,DeleteView
 # Create your views here.
 def home(req,name):
     return HttpResponse(f"Hello {name}")
@@ -31,3 +33,32 @@ def detailDoctor(req,id):
     return render(req,'accounts/detail_doctor.html', {
         'doc':doctor , 'liste':liste_app
     })
+
+class ListPatient(ListView):
+    model=Patient
+    template_name='accounts/liste_patient.html'
+    context_object_name ='patients'
+class MesRdvs(ListView):
+    #model=Appointement
+    context_object_name ='listerendezvous'
+    template_name='accounts/RendezVousbyPatient.html'
+    def get_queryset(self):
+        self.patient= get_object_or_404(Patient,pk=self.kwargs['user_id'])
+        return (Appointement.objects.filter(patient=self.patient)
+                .select_related('doctor'))
+    def get_context_data(self, **kwargs):
+        context=super().get_context_data(**kwargs)
+        context['patient']=self.patient
+        return context
+class UpdateRdvView(UpdateView):
+    model =Appointement
+    #fields=['appointment_date','status']
+    form_class = AppointmentForm
+    template_name ='accounts/rdv_patient_form.html'
+    def get_success_url(self):
+        return reverse('listeRendezVousByPatient', args=[self.object.patient_id])
+class DeleteAppointement(DeleteView):
+    model =Appointement
+    template_name ='accounts/confirm_rdv.html'
+    def get_success_url(self):
+        return reverse('listeRendezVousByPatient', args=[self.object.patient_id])
